@@ -43,6 +43,18 @@ export function createMotion(element: Element, options?: MotionOptions): MotionI
         const { onBefore, onStart, onAfter, onCancelled } = hooks[phase] || {};
         const event = { element };
 
+        // In zoneless Angular (with SSR hydration) the element captured by the
+        // closure can become unavailable by the time the async body resumes
+        // (e.g. the host was removed before the motion started). Bail out
+        // cleanly via the cancel hook instead of throwing on the first DOM
+        // access (setMotionPhase / offsetHeight force-reflow).
+        // See https://github.com/primefaces/primeng/issues/19497
+        if (!element) {
+            onCancelled?.(event);
+
+            return;
+        }
+
         setMotionPhase(element as HTMLElement, phase);
 
         if (skipMotion) {
